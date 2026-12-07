@@ -1,0 +1,112 @@
+{
+  "entities": {
+    "MenuItem": {
+      "title": "MenuItem",
+      "description": "A dish or meal offered in the restaurant menu.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "category": {
+          "type": "string",
+          "enum": [
+            "الصواني",
+            "المشويات",
+            "ركن الشواية",
+            "المندي",
+            "وجبات الواحة",
+            "سندوتشات",
+            "محاشي",
+            "مكرونات",
+            "طواجن",
+            "الشوربة",
+            "المأكولات البدوية"
+          ],
+          "maxLength": 60
+        },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "description": { "type": "string", "maxLength": 500 },
+        "price": { "type": "number" },
+        "sizePrices": { "type": "object" },
+        "image": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "imagePosition": { "type": "string", "maxLength": 40 },
+        "imageScale": { "type": "number" },
+        "available": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "category", "name", "description", "image", "available", "updatedAt"]
+    },
+    "StoreSettings": {
+      "title": "StoreSettings",
+      "description": "Branch WhatsApp order routing numbers and store configuration.",
+      "type": "object",
+      "properties": {
+        "whatsappKafrElSheikh": { "type": "string", "minLength": 8, "maxLength": 20, "pattern": "^[0-9+]+$" },
+        "whatsappElMahalla": { "type": "string", "minLength": 8, "maxLength": 20, "pattern": "^[0-9+]+$" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["whatsappKafrElSheikh", "whatsappElMahalla", "updatedAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Customer order submitted from storefront or table QR.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "branchId": { "type": "string", "enum": ["kafr_el_sheikh", "el_mahalla"], "maxLength": 30 },
+        "branchName": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "orderType": { "type": "string", "enum": ["delivery", "pickup", "table"], "maxLength": 20 },
+        "customerName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "phone": { "type": "string", "minLength": 7, "maxLength": 20 },
+        "address": { "type": "string", "maxLength": 300 },
+        "tableNumber": { "type": "string", "maxLength": 30 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "items": { "type": "array" },
+        "total": { "type": "number" },
+        "status": { "type": "string", "enum": ["جديد", "قيد التحضير", "تم التسليم"], "maxLength": 30 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "branchId",
+        "branchName",
+        "orderType",
+        "customerName",
+        "phone",
+        "address",
+        "tableNumber",
+        "notes",
+        "items",
+        "total",
+        "status",
+        "createdAt"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized restaurant administrator document.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "format": "email", "maxLength": 120 }
+      },
+      "required": ["email"]
+    }
+  },
+  "firestore": {
+    "/menu/{itemId}": {
+      "schema": { "$ref": "#/entities/MenuItem" },
+      "description": "Restaurant menu items readable publicly and managed by admin."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/StoreSettings" },
+      "description": "Store settings document (/settings/store) holding WhatsApp numbers per branch."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Customer orders containing PII; create-only for customers, read/update/delete strictly for admins."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Authorized admin registry."
+    }
+  }
+}

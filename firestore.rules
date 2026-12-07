@@ -1,0 +1,202 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net (default deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable hardened primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() && request.auth.token.email == 'lala.tamer3hsh@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerifiedUser() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidCategory(cat) {
+      return cat is string && cat.size() >= 1 && cat.size() <= 60 && cat in [
+        'الصواني',
+        'المشويات',
+        'ركن الشواية',
+        'المندي',
+        'وجبات الواحة',
+        'سندوتشات',
+        'محاشي',
+        'مكرونات',
+        'طواجن',
+        'الشوربة',
+        'المأكولات البدوية'
+      ];
+    }
+
+    function isValidSizePrices(sp) {
+      return sp is map
+        && sp.keys().hasAll(['ربع', 'ثلث', 'نص', 'كيلو'])
+        && sp.keys().hasOnly(['ربع', 'ثلث', 'نص', 'كيلو'])
+        && sp['ربع'] is number && sp['ربع'] > 0
+        && sp['ثلث'] is number && sp['ثلث'] > 0
+        && sp['نص'] is number && sp['نص'] > 0
+        && sp['كيلو'] is number && sp['كيلو'] > 0;
+    }
+
+    function isValidMenuItem(data) {
+      return data is map
+        && data.keys().hasAll(['id', 'category', 'name', 'description', 'image', 'available', 'updatedAt'])
+        && data.keys().hasOnly([
+          'id', 'category', 'name', 'description', 'price',
+          'sizePrices', 'image', 'imagePosition', 'imageScale', 'available', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidCategory(data.category)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.description is string && data.description.size() <= 500
+        && data.image is string && data.image.size() >= 1 && data.image.size() <= 1000
+        && data.available is bool
+        && data.updatedAt is timestamp
+        && (
+          (!('price' in data) || data.price == null) ||
+          (data.price is number && data.price > 0)
+        )
+        && (!('sizePrices' in data) || data.sizePrices == null || isValidSizePrices(data.sizePrices))
+        && (!('imagePosition' in data) || data.imagePosition == null || (data.imagePosition is string && data.imagePosition.size() <= 40))
+        && (!('imageScale' in data) || data.imageScale == null || (data.imageScale is number && data.imageScale >= 0.5 && data.imageScale <= 4));
+    }
+
+    function isValidStoreSettings(data) {
+      return data is map
+        && data.keys().hasAll(['whatsappKafrElSheikh', 'whatsappElMahalla', 'updatedAt'])
+        && data.keys().hasOnly(['whatsappKafrElSheikh', 'whatsappElMahalla', 'updatedAt'])
+        && data.whatsappKafrElSheikh is string
+        && data.whatsappKafrElSheikh.size() >= 8
+        && data.whatsappKafrElSheikh.size() <= 20
+        && data.whatsappKafrElSheikh.matches('^[0-9+]+$')
+        && data.whatsappElMahalla is string
+        && data.whatsappElMahalla.size() >= 8
+        && data.whatsappElMahalla.size() <= 20
+        && data.whatsappElMahalla.matches('^[0-9+]+$')
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOrderTypeAndDestination(data) {
+      return (data.orderType == 'delivery' && data.address is string && data.address.size() >= 3 && data.address.size() <= 300 && data.tableNumber is string && data.tableNumber.size() <= 30)
+        || (data.orderType == 'pickup' && data.address is string && data.address.size() <= 300 && data.tableNumber is string && data.tableNumber.size() <= 30)
+        || (data.orderType == 'table' && data.tableNumber is string && data.tableNumber.size() >= 1 && data.tableNumber.size() <= 30 && data.address is string && data.address.size() <= 300);
+    }
+
+    function isValidOrder(data) {
+      return data is map
+        && data.keys().hasAll([
+          'id', 'branchId', 'branchName', 'orderType', 'customerName',
+          'phone', 'address', 'tableNumber', 'notes', 'items', 'total', 'status', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'branchId', 'branchName', 'orderType', 'customerName',
+          'phone', 'address', 'tableNumber', 'notes', 'items', 'total', 'status', 'createdAt'
+        ])
+        && isValidId(data.id)
+        && data.branchId in ['kafr_el_sheikh', 'el_mahalla']
+        && data.branchName is string && data.branchName.size() >= 1 && data.branchName.size() <= 60
+        && data.orderType in ['delivery', 'pickup', 'table']
+        && data.customerName is string && data.customerName.size() >= 2 && data.customerName.size() <= 120
+        && data.phone is string && data.phone.size() >= 7 && data.phone.size() <= 20
+        && isValidOrderTypeAndDestination(data)
+        && data.notes is string && data.notes.size() <= 500
+        && data.items is list && data.items.size() >= 1 && data.items.size() <= 40
+        && data.items[0] is map
+        && data.items[0].keys().hasAll(['itemId', 'name', 'unitPrice', 'quantity', 'lineTotal'])
+        && data.items[0].keys().hasOnly(['itemId', 'name', 'size', 'unitPrice', 'quantity', 'lineTotal'])
+        && data.total is number && data.total > 0 && data.total <= 1000000
+        && data.status in ['جديد', 'قيد التحضير', 'تم التسليم']
+        && data.createdAt is timestamp;
+    }
+
+    // Publicly readable menu; strictly admin-managed mutations
+    match /menu/{itemId} {
+      allow get: if isValidId(itemId);
+      allow list: if true;
+      allow create: if isAdmin()
+        && isValidId(itemId)
+        && isValidMenuItem(incoming())
+        && incoming().id == itemId
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(itemId)
+        && isValidMenuItem(incoming())
+        && incoming().id == existing().id
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'category', 'name', 'description', 'price', 'sizePrices',
+          'image', 'imagePosition', 'imageScale', 'available', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(itemId);
+    }
+
+    // Store settings document (/settings/store)
+    match /settings/{settingId} {
+      allow get: if settingId == 'store';
+      allow list: if false;
+      allow create: if isAdmin()
+        && settingId == 'store'
+        && isValidStoreSettings(incoming())
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin()
+        && settingId == 'store'
+        && isValidStoreSettings(incoming())
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'whatsappKafrElSheikh', 'whatsappElMahalla', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // Customer orders: PII protected — customers can only create new orders; admins read/update/delete
+    match /orders/{orderId} {
+      allow get: if isAdmin() && isValidId(orderId);
+      allow list: if isAdmin();
+      allow create: if isValidId(orderId)
+        && isValidOrder(incoming())
+        && incoming().id == orderId
+        && incoming().status == 'جديد'
+        && incoming().createdAt == request.time;
+      allow update: if isAdmin()
+        && isValidId(orderId)
+        && isValidOrder(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && (existing().status != 'تم التسليم' || isAdmin())
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+      allow delete: if isAdmin() && isValidId(orderId);
+    }
+
+    // Admin registry
+    match /admins/{uid} {
+      allow get: if isVerifiedUser() && (request.auth.uid == uid || isAdmin());
+      allow list, create, update, delete: if false;
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "واحة علاء الدين",
+  "description": "واحة علاء الدين للمأكولات البدوية والمشويات - فرع كفر الشيخ وفرع المحلة - اطلب أونلاين وتصفح المنيو الكامل.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

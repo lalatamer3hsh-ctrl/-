@@ -30,7 +30,7 @@ jobs:
       - name: Install dependencies
         run: bun install
       - name: Build
-        run: bun run build -- --base=/--/
+        run: bun run build -- --base=./ && cp dist/index.html dist/404.html
       - name: Setup Pages
         uses: actions/configure-pages@v5
       - name: Upload artifact
